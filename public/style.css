@@ -45,3 +45,9 @@ footer{text-align:center;padding:40px 5vw;color:var(--mut);font-size:13px;border
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
 .gallery img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:top;border:1px solid var(--line);transition:.2s}
 .gallery a:hover img{border-color:var(--red);transform:scale(1.02)}
+.portrait{display:block;width:100%;aspect-ratio:5/7;object-fit:cover;margin-bottom:12px;border:1px solid var(--line);filter:grayscale(1)}
+.portrait.none{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:48px;background:#15161a}
+.portrait.none span{font:12px monospace;color:var(--mut);margin-top:8px;text-transform:uppercase}
+.planets{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:36px}
+.planets figure{margin:0}.planets img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 0 60px #c1121f33}
+.planets figcaption{text-align:center;font:13px monospace;color:var(--mut);margin-top:8px}
