@@ -51,11 +51,11 @@ def xi_tts(text, name, voice, stability=0.45, style=0.35):
     path = os.path.join(CACHE, f"{name}_{h}.mp3")
     if not os.path.exists(path):  # cached so re-renders don't spend credits
         req = urllib.request.Request(
-            f"https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_192",
+            f"https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_128",
             data=json.dumps({"text": text, "model_id": "eleven_multilingual_v2",
                              "voice_settings": {"stability": stability, "similarity_boost": 0.8,
                                                 "style": style, "use_speaker_boost": True}}).encode(),
-            headers={"xi-api-key": XI_KEY, "Content-Type": "application/json", "Accept": "audio/mpeg"})
+            headers={"User-Agent": "promo-renderer/1.0", "xi-api-key": XI_KEY, "Content-Type": "application/json", "Accept": "audio/mpeg"})
         with urllib.request.urlopen(req, timeout=120) as r, open(path, "wb") as f: f.write(r.read())
     return path
 
