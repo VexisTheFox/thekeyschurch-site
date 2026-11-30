@@ -5,6 +5,8 @@
 
 --kies-from replaces the synthesized "Kies, Kies, Kies" chant with audio from a file.
 Only use a clip you have the rights or the creator's permission to use.
+Set ELEVENLABS_API_KEY in the environment to use ElevenLabs voices (cached in video/.tts-cache);
+otherwise the Windows built-in voice is used.
 Output: public/media/promo.mp4 and promo-poster.jpg
 """
 import argparse, os, random, subprocess, tempfile, wave
@@ -39,6 +41,24 @@ def tts(text, name, voice="Microsoft David Desktop", rate=-1):
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True)
     return raw
 
+XI_KEY = os.environ.get("ELEVENLABS_API_KEY")
+XI_NARRATOR = os.environ.get("ELEVENLABS_VOICE", "nPczCjzI2devNBz1zQrb")  # "Brian": deep narrator
+XI_SCREAM = os.environ.get("ELEVENLABS_SCREAM_VOICE", "pNInz6obpgDQGcFmaJgB")  # "Adam"
+CACHE = os.path.join(ROOT, "video", ".tts-cache"); os.makedirs(CACHE, exist_ok=True)
+def xi_tts(text, name, voice, stability=0.45, style=0.35):
+    import hashlib, json, urllib.request
+    h = hashlib.sha1(f"{voice}|{stability}|{style}|{text}".encode()).hexdigest()[:12]
+    path = os.path.join(CACHE, f"{name}_{h}.mp3")
+    if not os.path.exists(path):  # cached so re-renders don't spend credits
+        req = urllib.request.Request(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_192",
+            data=json.dumps({"text": text, "model_id": "eleven_multilingual_v2",
+                             "voice_settings": {"stability": stability, "similarity_boost": 0.8,
+                                                "style": style, "use_speaker_boost": True}}).encode(),
+            headers={"xi-api-key": XI_KEY, "Content-Type": "application/json", "Accept": "audio/mpeg"})
+        with urllib.request.urlopen(req, timeout=120) as r, open(path, "wb") as f: f.write(r.read())
+    return path
+
 def load_audio(path, af="", start=None, end=None):
     cmd = [FF, "-loglevel", "error"]
     if start is not None: cmd += ["-ss", str(start)]
@@ -59,7 +79,13 @@ LINES = {
     "n5": "And he heard them. Calling our names.",
     "n6": "We remember. We believe. Join the Keys Church. The keys church dot site.",
 }
-VO = {k: load_audio(tts(v, k), NARR_FX) for k, v in LINES.items()}
+if XI_KEY:
+    NARR_FX = ("highpass=f=70,lowpass=f=9000,acompressor=threshold=0.12:ratio=3:attack=5:release=100,"
+               "silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
+               "silenceremove=start_periods=1:start_threshold=-45dB,areverse,volume=1.3")
+    VO = {k: load_audio(xi_tts(v, k, XI_NARRATOR), NARR_FX) for k, v in LINES.items()}
+else:
+    VO = {k: load_audio(tts(v, k), NARR_FX) for k, v in LINES.items()}
 dur = {k: len(v) / SR for k, v in VO.items()}
 
 # ---------------------------------------------------------------- dsp helpers
@@ -118,8 +144,12 @@ def chant():
         x = load_audio(args.kies_from, "", args.kies_start, args.kies_end)
         x /= np.abs(x).max() + 1e-9
         return np.stack([x, x], 1) * 0.95, None
-    word_m = load_audio(tts("Keys!", "kies_m", rate=0), "aresample=48000", None, None)
-    word_f = load_audio(tts("Keys!", "kies_f", "Microsoft Zira Desktop", rate=0), "aresample=48000")
+    if XI_KEY:
+        word_m = load_audio(xi_tts("KEYS!", "kies_m", XI_SCREAM, 0.25, 0.8))
+        word_f = load_audio(xi_tts("Keys...", "kies_f", XI_NARRATOR, 0.3, 0.6))
+    else:
+        word_m = load_audio(tts("Keys!", "kies_m", rate=0), "aresample=48000", None, None)
+        word_f = load_audio(tts("Keys!", "kies_f", "Microsoft Zira Desktop", rate=0), "aresample=48000")
     def trim(x):
         idx = np.where(np.abs(x) > 0.02)[0]; return x[idx[0]:idx[-1]] if len(idx) else x
     word_m, word_f = trim(word_m), trim(word_f)
@@ -357,7 +387,7 @@ def frame(t):
         yrs = int(30 * ease((el - 1.0) / max(.1, ln - 2.2)))
         put(im, timg("ONE SURVIVOR", IMPACT(130), FG, 5), W / 2, 260, eout(el * 2))
         put(im, timg(f"{yrs} YEARS", IMPACT(220), GOLD, 6), W / 2, 1300, ease(el - .8))
-        put(im, timg("CASE DYLAN BAKER", MONO(44), FG, 2), W / 2, 1440, ease(el - 1.2))
+        put(im, timg("CASE DYLAN BAKER", MONO(44), FG, 3), W / 2, 1160, ease(el - 1.2))
         fx_shake = int(10 * max(0, 1 - el * 3))
     elif t < S["names"][1]:
         lt, el, ln = L("names")
