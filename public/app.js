@@ -33,3 +33,19 @@ bind($("#tForm"), "/api/testimonies", () => { loadTestimonies(); return "Receive
 bind($("#jForm"), "/api/join", (r) => { $("#believers").textContent = r.believers.toLocaleString(); return "Welcome, believer."; });
 
 loadBelievers(); loadTestimonies();
+
+// Share
+const SITE = "https://thekeyschurch.site/", MSG = "Kies. Kies. Kies. We know what happened on Europa. #Odyssey9";
+const u = encodeURIComponent(SITE), m = encodeURIComponent(MSG);
+const links = { x: `https://x.com/intent/post?text=${m}&url=${u}`, fb: `https://www.facebook.com/sharer/sharer.php?u=${u}`,
+  wa: `https://wa.me/?text=${m}%20${u}`, rd: `https://www.reddit.com/submit?url=${u}&title=${m}` };
+document.querySelectorAll("[data-s]").forEach((a) => (a.href = links[a.dataset.s]));
+$("#copyBtn").onclick = async () => { await navigator.clipboard.writeText(SITE); $("#copyBtn").textContent = "Copied!"; };
+$("#shareBtn").onclick = async () => {
+  try {
+    const f = new File([await (await fetch("/media/promo.mp4")).blob()], "thekeyschurch-promo.mp4", { type: "video/mp4" });
+    if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f], title: "The Keys Church", text: `${MSG} ${SITE}` });
+    if (navigator.share) return await navigator.share({ title: "The Keys Church", text: MSG, url: SITE });
+  } catch (e) { if (e.name === "AbortError") return; }
+  $("#copyBtn").click();
+};
