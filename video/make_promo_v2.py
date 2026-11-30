@@ -142,8 +142,20 @@ def sfx_stamp():
 def chant():
     if args.kies_from:
         x = load_audio(args.kies_from, "", args.kies_start, args.kies_end)
-        x /= np.abs(x).max() + 1e-9
-        return np.stack([x, x], 1) * 0.95, None
+        x = x / (np.abs(x).max() + 1e-9)
+        # find the spoken "Kies" onsets in the sample
+        blk = int(SR * 0.03); rms = np.array([np.sqrt((x[i:i + blk] ** 2).mean()) for i in range(0, len(x), blk)])
+        on = rms > rms.max() * 0.35; hits, last = [], -9
+        for i in range(1, len(on)):
+            if on[i] and not on[i - 1] and i * .03 - last > 0.3: hits.append(i * .03); last = i * .03
+        hits = hits[:3] or [0.0]
+        # build: sample, then the last "Kies" pitched down and distorted as the final scream
+        seg = x[int(hits[-1] * SR):]
+        scream = np.tanh(pitch(seg, 0.7) * 4) * 0.9
+        at = len(x) / SR + 0.25; out = np.zeros(int((at + len(scream) / SR + 0.3) * SR))
+        out[:len(x)] += x; out[int(at * SR):int(at * SR) + len(scream)] += scream
+        wet = reverb(out, 2.2, 0.6, 0.3)[:len(out)]
+        return wet, hits + [at]
     if XI_KEY:
         word_m = load_audio(xi_tts("KEYS!", "kies_m", XI_SCREAM, 0.25, 0.8))
         word_f = load_audio(xi_tts("Keys...", "kies_f", XI_NARRATOR, 0.3, 0.6))
